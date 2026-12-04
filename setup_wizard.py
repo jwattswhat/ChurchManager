@@ -54,19 +54,34 @@ def application_account_name(database_name):
     return ("cm_" + clean)[:32]
 
 
-def save_installed_configuration(database_name, application_user, path=CONFIG_PATH):
-    """Atomically save non-secret local production connection settings."""
+def require_beta_database(database_name):
+    """Reject any beta setup target other than the dedicated local database."""
+    if database_name.casefold() != "churchdbtest":
+        raise ValueError("Beta setup requires the local ChurchDBTest database.")
+
+
+def save_installed_configuration(
+    database_name, application_user, path=CONFIG_PATH, *, test_mode=False,
+):
+    """Atomically save one non-secret local production or test connection."""
     path = ensure_configuration(path)
     config = json.loads(path.read_text(encoding="utf-8-sig"))
-    values = config.setdefault("database_settings", {})
-    values.update({
+    connection = {
         "host": "127.0.0.1",
         "port": 3306,
         "user": application_user,
         "database": database_name,
-        "credential_target": "ChurchManager/Production",
-    })
-    config.setdefault("security", {})["production_enabled"] = True
+        "credential_target": (
+            "ChurchManager/Test" if test_mode else "ChurchManager/Production"
+        ),
+    }
+    if test_mode:
+        require_beta_database(database_name)
+        config["testing"] = connection
+        config.setdefault("security", {})["testing_enabled"] = True
+    else:
+        config.setdefault("database_settings", {}).update(connection)
+        config.setdefault("security", {})["production_enabled"] = True
     temporary = path.with_suffix(path.suffix + ".tmp")
     rendered = json.dumps(config, indent=4) + "\n"
     temporary.write_text(rendered, encoding="utf-8")
@@ -83,10 +98,12 @@ def save_installed_configuration(database_name, application_user, path=CONFIG_PA
 def finalize_installed_connection(
     result, application_password, *, path=CONFIG_PATH,
     credential_reader=read_credential, credential_writer=write_credential,
-    credential_deleter=delete_credential,
+    credential_deleter=delete_credential, test_mode=False,
 ):
     """Persist configuration and credential together, restoring both on failure."""
-    target = "ChurchManager/Production"
+    if test_mode:
+        require_beta_database(result.database_name)
+    target = "ChurchManager/Test" if test_mode else "ChurchManager/Production"
     path = ensure_configuration(path)
     previous_config = path.read_bytes()
     try:
@@ -95,7 +112,9 @@ def finalize_installed_connection(
         previous_credential = None
     try:
         credential_writer(target, result.application_user, application_password)
-        save_installed_configuration(result.database_name, result.application_user, path)
+        save_installed_configuration(
+            result.database_name, result.application_user, path, test_mode=test_mode,
+        )
     except Exception:
         path.write_bytes(previous_config)
         if previous_credential is None:
@@ -153,10 +172,11 @@ class SetupPage(wx.adv.WizardPageSimple):
 class ChurchManagerSetupWizard(wx.adv.Wizard):
     """Collect a safe installation plan and optionally apply it once."""
 
-    def __init__(self, parent=None, *, apply=False, root=ROOT):
+    def __init__(self, parent=None, *, apply=False, test_mode=False, root=ROOT):
         super().__init__(parent, title=INSTALLATION_TITLE)
         self.SetSize((760, 650))
         self.apply = bool(apply)
+        self.test_mode = bool(test_mode)
         self.root = Path(root)
         self.readiness = inspect_readiness(self.root)
         self.plan = None
@@ -189,7 +209,10 @@ class ChurchManagerSetupWizard(wx.adv.Wizard):
         self.server = wx.TextCtrl(self.database, value="127.0.0.1", style=wx.TE_READONLY)
         self.admin_user = wx.TextCtrl(self.database, value="root")
         self.admin_password = wx.TextCtrl(self.database, style=wx.TE_PASSWORD)
-        self.database_name = wx.TextCtrl(self.database, value="ChurchManager")
+        self.database_name = wx.TextCtrl(
+            self.database, value="ChurchDBTest" if self.test_mode else "ChurchManager",
+            style=wx.TE_READONLY if self.test_mode else 0,
+        )
         for label, control in (
             ("Database server", self.server),
             ("Administrator account", self.admin_user),
@@ -357,6 +380,11 @@ class ChurchManagerSetupWizard(wx.adv.Wizard):
 
     def _build_plan(self):
         self.plan = build_installation_plan(self._request(), self.readiness)
+        if self.test_mode:
+            try:
+                require_beta_database(self.plan.database_name)
+            except ValueError as error:
+                raise InstallationPlanError(str(error)) from error
         if len(self.master_password.GetValue()) < MINIMUM_PASSWORD_LENGTH:
             raise InstallationPlanError(
                 "The temporary password must contain at least {} characters."
@@ -430,7 +458,9 @@ class ChurchManagerSetupWizard(wx.adv.Wizard):
                     Path(os.environ.get("LOCALAPPDATA", self.root))
                     / "ChurchManager" / "Backups"
                 ),
-                completion_callback=finalize_installed_connection,
+                completion_callback=lambda result, password: finalize_installed_connection(
+                    result, password, test_mode=self.test_mode,
+                ),
             )
             self.installed = True
             self.finish_text.SetValue(result.completion_report())
@@ -453,9 +483,9 @@ class ChurchManagerSetupWizard(wx.adv.Wizard):
         wx.YieldIfNeeded()
 
 
-def show_setup_wizard(*, apply=False):
+def show_setup_wizard(*, apply=False, test_mode=False):
     """Open the setup wizard and return whether its flow reached Finish."""
-    wizard = ChurchManagerSetupWizard(None, apply=apply)
+    wizard = ChurchManagerSetupWizard(None, apply=apply, test_mode=test_mode)
     try:
         return wizard.RunWizard(wizard.first_page)
     finally:

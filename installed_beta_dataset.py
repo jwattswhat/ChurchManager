@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 from configuration_paths import configuration_path, ensure_configuration
-from credential_store import read_credential, write_credential
+from credential_store import read_credential
 from install_beta_test_dataset import BetaDatasetError, TARGET, install, load_manifest
 from installed_package_check import package_check
 
@@ -19,32 +19,29 @@ LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
 
 
 def prepare_test_configuration(path=None):
-    """Convert an exact local ChurchDBTest setup into explicit test mode."""
+    """Validate the dedicated test connection without touching production."""
     path = ensure_configuration(path or configuration_path())
     config = json.loads(path.read_text(encoding="utf-8-sig"))
-    production = config.get("database_settings", {})
-    host = str(production.get("host") or "").casefold()
-    database = str(production.get("database") or "")
-    if host not in LOCAL_HOSTS or database.casefold() != TARGET.casefold():
+    testing = config.get("testing") or {}
+    host = str(testing.get("host") or "").casefold()
+    database = str(testing.get("database") or "")
+    target = "ChurchManager/Test"
+    if (
+        config.get("security", {}).get("testing_enabled") is not True
+        or host not in LOCAL_HOSTS
+        or database.casefold() != TARGET.casefold()
+        or testing.get("credential_target") != target
+    ):
         raise BetaDatasetError(
-            "The beta dataset requires a local installation whose database is named ChurchDBTest."
+            "Run Set Up ChurchManager Beta Test before installing the fictional data. "
+            "The dataset requires the dedicated local ChurchDBTest connection."
         )
-    source_target = production.get("credential_target", "ChurchManager/Production")
-    username, password = read_credential(source_target)
-    test_target = "ChurchManager/Test"
-    write_credential(test_target, username, password)
-    testing = config.setdefault("testing", {})
-    testing.update({
-        "host": production["host"], "port": production.get("port", 3306),
-        "user": username, "database": TARGET,
-        "credential_target": test_target,
-    })
-    security = config.setdefault("security", {})
-    security["testing_enabled"] = True
-    security["production_enabled"] = False
-    temporary = path.with_suffix(path.suffix + ".tmp")
-    temporary.write_text(json.dumps(config, indent=4) + "\n", encoding="utf-8")
-    temporary.replace(path)
+    username, _password = read_credential(target)
+    if not username or username != testing.get("user"):
+        raise BetaDatasetError(
+            "The test credential does not match the ChurchDBTest configuration. "
+            "Run Set Up ChurchManager Beta Test."
+        )
     return path
 
 

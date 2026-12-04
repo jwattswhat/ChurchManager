@@ -69,6 +69,14 @@ class InstalledLauncherTests(unittest.TestCase):
         self.assertIn("https://mariadb.org/download/", message)
         self.assertNotIn("Traceback", message)
 
+    def test_missing_test_configuration_has_actionable_message(self):
+        error = RuntimeError(
+            "Test mode is not configured with a test database host."
+        )
+        message = installed_launcher.database_startup_message(error)
+        self.assertIn("Beta Test has not been set up", message)
+        self.assertIn("Set Up ChurchManager Beta Test", message)
+
     def test_friendly_dialog_provides_clickable_mariadb_download(self):
         source = Path(installed_launcher.__file__).read_text(encoding="utf-8")
         self.assertIn("wx.adv.HyperlinkCtrl", source)
@@ -158,6 +166,12 @@ class InstalledLauncherTests(unittest.TestCase):
             result = installed_setup.main(["--package-check", "proof.json"])
         self.assertEqual(result, 0)
         check.assert_called_once_with("proof.json")
+
+    @patch("installed_setup.ensure_configuration")
+    @patch("installed_setup.show_setup_wizard", return_value=True)
+    def test_setup_test_switch_requests_isolated_test_installation(self, wizard, _ensure):
+        self.assertEqual(installed_setup.main(["--test"]), 0)
+        wizard.assert_called_once_with(apply=True, test_mode=True)
 
     def test_release_suffix_is_removed_from_numeric_msi_version(self):
         self.assertEqual(msi_version("0.2.0-dev"), "0.2.0")

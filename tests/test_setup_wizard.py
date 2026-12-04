@@ -71,6 +71,33 @@ class SetupWizardSupportTests(unittest.TestCase):
             self.assertTrue(value["security"]["production_enabled"])
             self.assertTrue(value["security"]["testing_enabled"])
 
+    def test_test_installation_saves_only_isolated_test_connection(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "churchmanager.json"
+            path.write_text(json.dumps({
+                "database_settings": {"database": "ChurchManager"},
+                "security": {"production_enabled": False, "testing_enabled": False},
+            }), encoding="utf-8")
+            save_installed_configuration(
+                "ChurchDBTest", "cm_churchdbtest", path, test_mode=True,
+            )
+            value = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(value["database_settings"]["database"], "ChurchManager")
+            self.assertFalse(value["security"]["production_enabled"])
+            self.assertTrue(value["security"]["testing_enabled"])
+            self.assertEqual(value["testing"]["host"], "127.0.0.1")
+            self.assertEqual(value["testing"]["database"], "ChurchDBTest")
+            self.assertEqual(value["testing"]["credential_target"], "ChurchManager/Test")
+
+    def test_test_installation_rejects_non_test_database_name(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "churchmanager.json"
+            path.write_text(json.dumps({"database_settings": {}, "security": {}}))
+            with self.assertRaisesRegex(ValueError, "requires the local ChurchDBTest"):
+                save_installed_configuration(
+                    "OtherTest", "cm_othertest", path, test_mode=True,
+                )
+
     def test_installed_configuration_falls_back_when_windows_denies_replace(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "churchmanager.json"

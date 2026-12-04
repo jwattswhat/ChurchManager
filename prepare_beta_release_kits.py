@@ -49,6 +49,11 @@ def prepare(root=ROOT):
         "if errorlevel 1 pause\r\n",
         encoding="ascii",
     )
+    (beta / "Set Up ChurchManager Beta Test.cmd").write_text(
+        "@echo off\r\n\"%ProgramFiles%\\ChurchManager\\ChurchManagerSetup.exe\" --test\r\n"
+        "if errorlevel 1 pause\r\n",
+        encoding="ascii",
+    )
     (beta / "Start ChurchManager Beta Test.cmd").write_text(
         "@echo off\r\n\"%ProgramFiles%\\ChurchManager\\ChurchManager.exe\" --test\r\n",
         encoding="ascii",
@@ -59,8 +64,8 @@ def prepare(root=ROOT):
     )
     (beta / "README.txt").write_text(
         "ChurchManager beta test installation\n\n"
-        "1. Run the MSI and create the local ChurchDBTest test installation.\n"
-        "2. Start ChurchManager once and finish the Master Administrator setup.\n"
+        "1. Run the MSI. Do not use the ordinary ChurchManager shortcut.\n"
+        "2. Run Set Up ChurchManager Beta Test.cmd and complete the ChurchDBTest setup.\n"
         "3. Run Install Fictional Beta Data.cmd once.\n"
         "4. Use Start ChurchManager Beta Test.cmd for beta testing.\n"
         "Never use this dataset with a real congregation database.\n",

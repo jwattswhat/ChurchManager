@@ -14,10 +14,14 @@ def main(argv=None):
         "--apply", action="store_true",
         help="Allow the reviewed wizard plan to create a fresh local installation.",
     )
+    parser.add_argument(
+        "--test", action="store_true",
+        help="Configure an isolated local test installation.",
+    )
     args = parser.parse_args(argv)
     application = wx.App(False)
     try:
-        show_setup_wizard(apply=args.apply)
+        show_setup_wizard(apply=args.apply, test_mode=args.test)
     finally:
         application.Destroy()
 

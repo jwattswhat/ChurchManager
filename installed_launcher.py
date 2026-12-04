@@ -18,6 +18,15 @@ def database_startup_message(error):
         chain.append(current)
         current = current.__cause__ or current.__context__
     details = "\n".join(str(item) for item in chain).casefold()
+    if (
+        "test mode is not configured with a test database host" in details
+        or "test mode is not configured with a test database" in details
+    ):
+        return (
+            "ChurchManager Beta Test has not been set up on this computer.\n\n"
+            "Run Set Up ChurchManager Beta Test from the beta-test package, "
+            "then try again."
+        )
     database_failure = any(marker in details for marker in (
         "database connection could not be established",
         "can't connect to mysql server",

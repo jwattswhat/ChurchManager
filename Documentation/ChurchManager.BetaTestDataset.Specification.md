@@ -126,13 +126,17 @@ The canonical manifest is `TestData/BetaDataset/manifest.json`. Its ordered
 stages use the existing guarded reset/seed services, each of which refuses
 non-local production targets.
 
-Release `0.3.0-beta.5` provides two folders built from the same MSI:
+The release build provides two folders built from the same MSI:
 
 - **Clean-Installation** contains only the ordinary installer and never loads
   fictional congregation records.
 - **Beta-Test-With-Fictional-Data** contains the same installer plus guarded
-  launchers for installing the version-matched dataset into local
-  `ChurchDBTest` and starting ChurchManager in test mode.
+  launchers for configuring an isolated local `ChurchDBTest` connection,
+  installing the version-matched dataset there, and starting ChurchManager in
+  test mode. The test setup stores its credential under `ChurchManager/Test`
+  and does not enable or overwrite the ordinary production connection. The
+  fictional-data utility refuses to run without that dedicated test connection;
+  it never copies the production credential.
 
 The packaged beta utility does not contain shared ChurchManager login
 passwords. The tester creates the Master Administrator through the normal

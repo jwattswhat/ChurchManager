@@ -16,13 +16,14 @@ def main(argv=None):
 
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument("--package-check")
+    parser.add_argument("--test", action="store_true")
     known, _remaining = parser.parse_known_args(argv)
     if known.package_check:
         return package_check(known.package_check)
     ensure_configuration()
     application = wx.App(False)
     try:
-        return 0 if show_setup_wizard(apply=True) else 1
+        return 0 if show_setup_wizard(apply=True, test_mode=known.test) else 1
     finally:
         application.Destroy()
 
