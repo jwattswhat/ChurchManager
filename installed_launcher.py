@@ -6,11 +6,10 @@ import argparse
 from churchmanager_mode import load_config
 from configuration_paths import ensure_configuration
 from installed_package_check import package_check
-from installation_readiness import find_mariadb_tool
 
 
 def database_startup_message(error):
-    """Return an actionable message for an expected local database failure."""
+    """Explain startup failures without inferring server state from client tools."""
 
     chain = []
     current = error
@@ -37,22 +36,23 @@ def database_startup_message(error):
     ))
     if not database_failure:
         return None
-    if not (find_mariadb_tool("mariadb.exe") or find_mariadb_tool("mysql.exe")):
-        return (
-            "MariaDB Server is not installed yet.\n\n"
-            "Install MariaDB Server for Windows, then run ChurchManager "
-            "Installation again.\n\n"
-            "Download MariaDB Server: https://mariadb.org/download/"
-        )
     if "auth_gssapi_client" in details or "access denied for user" in details:
         return (
-            "ChurchManager could not sign in to MariaDB. The saved database "
-            "account or password does not match this MariaDB installation.\n\n"
-            "Run ChurchManager Installation again to configure the local database."
+            "ChurchManager could not sign in to MariaDB. Check the configured "
+            "database account, saved password, and authentication settings."
+        )
+    if any(marker in details for marker in (
+        "can't connect to mysql server",
+        "connection refused",
+        "winerror 10061",
+    )):
+        return (
+            "ChurchManager could not reach MariaDB. Check that the server "
+            "is running and that the configured address and port are correct."
         )
     return (
-        "ChurchManager could not reach MariaDB. Confirm that the MariaDB Windows "
-        "service is running, then try again."
+        "ChurchManager could not connect to the MariaDB database. Check the "
+        "server and the database connection settings, then try again."
     )
 
 
@@ -60,26 +60,14 @@ def show_database_startup_message(message):
     """Display one nontechnical installed-startup database message."""
 
     import wx
-    import wx.adv
 
     owns_application = wx.App.Get() is None
     application = wx.App(False) if owns_application else wx.App.Get()
-    dialog = wx.Dialog(None, title="ChurchManager Needs MariaDB")
+    dialog = wx.Dialog(None, title="ChurchManager Database Connection")
     outer = wx.BoxSizer(wx.VERTICAL)
-    display_message = message.replace(
-        "\n\nDownload MariaDB Server: https://mariadb.org/download/", ""
-    )
-    text = wx.StaticText(dialog, label=display_message)
+    text = wx.StaticText(dialog, label=message)
     text.Wrap(460)
     outer.Add(text, 0, wx.ALL | wx.EXPAND, 16)
-    if "https://mariadb.org/download/" in message:
-        outer.Add(
-            wx.adv.HyperlinkCtrl(
-                dialog, label="Download MariaDB Server",
-                url="https://mariadb.org/download/",
-            ),
-            0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 16,
-        )
     button = wx.Button(dialog, wx.ID_OK, "OK")
     outer.Add(button, 0, wx.ALIGN_RIGHT | wx.LEFT | wx.RIGHT | wx.BOTTOM, 16)
     dialog.SetSizerAndFit(outer)

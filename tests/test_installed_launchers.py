@@ -61,12 +61,12 @@ class InstalledLauncherTests(unittest.TestCase):
             self.assertEqual(installed_launcher.main(["--test"]), ["--test"])
         setup.assert_not_called()
 
-    @patch("installed_launcher.find_mariadb_tool", return_value=None)
-    def test_missing_mariadb_has_plain_message_without_traceback(self, _find):
+    def test_unspecified_database_failure_does_not_claim_server_missing(self):
         error = RuntimeError("The database connection could not be established.")
-        message = installed_launcher.database_startup_message(error)
-        self.assertIn("MariaDB Server is not installed yet", message)
-        self.assertIn("https://mariadb.org/download/", message)
+        with patch("shutil.which", side_effect=AssertionError("Must not look for CLI tools")):
+            message = installed_launcher.database_startup_message(error)
+        self.assertIn("could not connect to the MariaDB database", message)
+        self.assertNotIn("not installed", message)
         self.assertNotIn("Traceback", message)
 
     def test_missing_test_configuration_has_actionable_message(self):
@@ -77,14 +77,7 @@ class InstalledLauncherTests(unittest.TestCase):
         self.assertIn("Beta Test has not been set up", message)
         self.assertIn("Set Up ChurchManager Beta Test", message)
 
-    def test_friendly_dialog_provides_clickable_mariadb_download(self):
-        source = Path(installed_launcher.__file__).read_text(encoding="utf-8")
-        self.assertIn("wx.adv.HyperlinkCtrl", source)
-        self.assertIn('label="Download MariaDB Server"', source)
-        self.assertIn('url="https://mariadb.org/download/"', source)
-
-    @patch("installed_launcher.find_mariadb_tool", return_value=Path("mariadb.exe"))
-    def test_authentication_failure_is_not_mislabeled_as_missing_server(self, _find):
+    def test_authentication_failure_is_reported_without_client_tools(self):
         cause = RuntimeError("Authentication plugin 'auth_gssapi_client' is not supported")
         error = RuntimeError("The database connection could not be established.")
         error.__cause__ = cause
@@ -94,15 +87,28 @@ class InstalledLauncherTests(unittest.TestCase):
 
     @patch("installed_launcher.ensure_configuration")
     @patch("installed_launcher.setup_required", return_value=False)
-    def test_expected_database_failure_is_shown_without_escaping(self, _required, _ensure):
-        error = RuntimeError("The database connection could not be established.")
-        fake_cm = SimpleNamespace(main=lambda _arguments: (_ for _ in ()).throw(error))
-        with patch.dict("sys.modules", {"cm": fake_cm}), \
-             patch("installed_launcher.database_startup_message", return_value="Friendly") as classify, \
-             patch("installed_launcher.show_database_startup_message") as show:
-            self.assertEqual(installed_launcher.main([]), 1)
-        classify.assert_called_once_with(error)
-        show.assert_called_once_with("Friendly")
+    def test_beta_launch_distinguishes_sign_in_connection_and_unknown_failures(self, _required, _ensure):
+        cases = (
+            ("Access denied for user 'test-user'", "could not sign in to MariaDB"),
+            ("Connection refused", "could not reach MariaDB"),
+            (None, "could not connect to the MariaDB database"),
+        )
+        for cause, expected in cases:
+            with self.subTest(cause=cause):
+                error = RuntimeError("The database connection could not be established.")
+                if cause:
+                    error.__cause__ = RuntimeError(cause)
+                fake_cm = SimpleNamespace(main=lambda _arguments: (_ for _ in ()).throw(error))
+                with patch.dict("sys.modules", {"cm": fake_cm}), \
+                     patch("shutil.which", return_value=None) as find_tool, \
+                     patch("installed_launcher.show_database_startup_message") as show:
+                    self.assertEqual(installed_launcher.main(["--test"]), 1)
+                find_tool.assert_not_called()
+                show.assert_called_once()
+                message = show.call_args.args[0]
+                self.assertIn(expected, message)
+                self.assertNotIn("not installed", message)
+                self.assertNotIn("test-user", message)
 
     @patch("installed_launcher.ensure_configuration")
     @patch("installed_launcher.setup_required", return_value=False)
