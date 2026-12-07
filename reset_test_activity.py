@@ -17,6 +17,7 @@ from pathlib import Path
 import mariadb
 
 from backup_service import BackupService
+from installation_readiness import require_mariadb_dump_directory
 from credential_store import read_credential
 
 
@@ -82,7 +83,7 @@ def create_backup(resolved):
         return subprocess.run(command[:2] + ["--skip-ssl"] + command[2:], **kwargs)
 
     result = BackupService(runner=non_ssl_dump).create(
-        resolved, Path(r"C:\Program Files\MariaDB 12.1\bin"),
+        resolved, require_mariadb_dump_directory(),
         ROOT / "BackupDB" / "ChurchDBTest.pre-activity-reset",
     )
     size = result.path.stat().st_size

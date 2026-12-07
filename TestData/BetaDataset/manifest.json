@@ -7,8 +7,8 @@
   "fictional_organization": "Reformation Lutheran Church",
   "stages": [
     {"service": "reset_test_activity", "arguments": ["--apply"]},
-    {"service": "seed_nonaccounting_test_data", "arguments": ["--apply", "--skip-login-users"]},
     {"service": "seed_beta_membership", "arguments": ["--apply"]},
+    {"service": "seed_nonaccounting_test_data", "arguments": ["--apply", "--skip-login-users"]},
     {"service": "seed_duplicate_review_test_data", "arguments": ["--apply"]},
     {"service": "reset_worship_test_services", "arguments": ["--seed"]},
     {"service": "seed_beta_accounting_setup", "arguments": ["--apply"]},

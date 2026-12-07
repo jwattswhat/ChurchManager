@@ -36,6 +36,47 @@ def scalar(cursor, sql, values=()):
     return row[0] if row else None
 
 
+def seed_test_group(cursor, church_id, actor_id, person_ids):
+    """Populate the current group schema without modifying unrelated groups."""
+    def ensure(select, select_args, insert, insert_args):
+        row_id = scalar(cursor, select, select_args)
+        if row_id is None:
+            cursor.execute(insert, insert_args)
+            row_id = cursor.lastrowid
+        return row_id
+
+    group_type = ensure(
+        "SELECT ID FROM tblGroupType WHERE ChurchID=? AND GroupTypeKey='service-team'", (church_id,),
+        "INSERT INTO tblGroupType (ChurchID,GroupTypeKey,Label,CreatedByUserID,UpdatedByUserID) "
+        "VALUES (?,'service-team','Service Team',?,?)", (church_id, actor_id, actor_id),
+    )
+    group_id = ensure(
+        "SELECT ID FROM tblGroup WHERE ChurchID=? AND GroupKey='cmtest-altar-guild'", (church_id,),
+        "INSERT INTO tblGroup (ChurchID,GroupKey,Name,GroupTypeID,Status,StartDate,Notes,"
+        "CreatedByUserID,UpdatedByUserID) VALUES (?,'cmtest-altar-guild','Test Altar Guild',?,"
+        "'ACTIVE','2025-01-01',?,?,?)", (church_id, group_type, MARKER, actor_id, actor_id),
+    )
+    for label, person_id in zip(("Coordinator", "Member", "Member"), person_ids):
+        role_id = ensure(
+            "SELECT ID FROM tblGroupRole WHERE ChurchID=? AND Label=?", (church_id, label),
+            "INSERT INTO tblGroupRole (ChurchID,GroupRoleKey,Label,LeadershipRole,CreatedByUserID,UpdatedByUserID) "
+            "VALUES (?,?,?,?,?,?)", (church_id, "cmtest-" + label.lower(), label,
+                                      int(label == "Coordinator"), actor_id, actor_id),
+        )
+        member_id = ensure(
+            "SELECT ID FROM tblGroupMembership WHERE GroupID=? AND PersonID=? AND StartDate='2025-01-01'",
+            (group_id, person_id),
+            "INSERT INTO tblGroupMembership (GroupID,PersonID,StartDate,Notes,CreatedByUserID,UpdatedByUserID) "
+            "VALUES (?,?,'2025-01-01',?,?,?)", (group_id, person_id, MARKER, actor_id, actor_id),
+        )
+        ensure(
+            "SELECT ID FROM tblGroupMembershipRole WHERE GroupMembershipID=? AND GroupRoleID=? "
+            "AND StartDate='2025-01-01'", (member_id, role_id),
+            "INSERT INTO tblGroupMembershipRole (GroupMembershipID,GroupRoleID,StartDate,CreatedByUserID,"
+            "UpdatedByUserID) VALUES (?,?,'2025-01-01',?,?)", (member_id, role_id, actor_id, actor_id),
+        )
+
+
 def ensure_user(cursor, password_hash, username, display_name, role_name, assigner_id):
     cursor.execute("SELECT ID FROM tblUser WHERE Username=?", (username,))
     row = cursor.fetchone()
@@ -90,8 +131,8 @@ def main():
             raise RuntimeError("An active test master administrator is required.")
 
         targets = (
-            "tblAsset", "tblChurchInfo", "tblConfig", "tblDocuments", "tblFamilyDate",
-            "tblGroup", "tblGroupMember", "tblHymnal", "tblJournal",
+            "tblChurchInfo", "tblConfig", "tblDocuments", "tblFamilyDate",
+            "tblGroup", "tblGroupMembership", "tblHymnal", "tblJournal",
             "tblLectionarySystem", "tblPastor", "tblPersonAddress",
         )
         print("target", database)
@@ -126,12 +167,7 @@ def main():
         if family_id is None or not person_ids:
             raise RuntimeError("Membership seed data is required before adding connected fixtures.")
 
-        if not scalar(cursor, "SELECT COUNT(*) FROM tblAsset WHERE Note=?", (MARKER,)):
-            cursor.execute(
-                "INSERT INTO tblAsset (ChurchID,AssetID,Description,Reserve,PurchaseDate,Depreciate,Note) "
-                "VALUES (?,'TEST-PIANO','Sanctuary piano',0,'2024-06-01',0,?)",
-                (church_id, MARKER),
-            )
+        # The dedicated asset stage already loads the piano using the current schema.
         if not scalar(cursor, "SELECT COUNT(*) FROM tblChurchInfo WHERE Note=?", (MARKER,)):
             cursor.execute(
                 "INSERT INTO tblChurchInfo (ChurchID,InfoType,InfoValue,Note) "
@@ -154,20 +190,7 @@ def main():
                 "INSERT INTO tblFamilyDate (FamilyID,DateType,Date,Note) VALUES (?,'Joined','2025-01-12',?)",
                 (family_id, MARKER),
             )
-        group_id = scalar(cursor, "SELECT id FROM tblGroup WHERE Notes=?", (MARKER,))
-        if group_id is None:
-            cursor.execute(
-                "INSERT INTO tblGroup (ChurchID,Description,Number,GroupType,DateStarted,Notes) "
-                "VALUES (?,'Test Altar Guild',1,'Service','2025-01-01',?)",
-                (church_id, MARKER),
-            )
-            group_id = cursor.lastrowid
-        if not scalar(cursor, "SELECT COUNT(*) FROM tblGroupMember WHERE Notes=?", (MARKER,)):
-            for role, person_id in zip(("Coordinator", "Member", "Member"), person_ids):
-                cursor.execute(
-                    "INSERT INTO tblGroupMember (GroupID,GroupRole,PersonID,StartDate,Notes) "
-                    "VALUES (?,?,?,'2025-01-01',?)", (group_id, role, person_id, MARKER)
-                )
+        seed_test_group(cursor, church_id, master_id, person_ids)
         if not scalar(cursor, "SELECT COUNT(*) FROM tblJournal WHERE Note=?", (MARKER,)):
             cursor.execute(
                 "INSERT INTO tblJournal (ChurchID,Event,Complete,StartDate,EndDate,Note) "

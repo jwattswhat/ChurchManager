@@ -375,3 +375,18 @@ setup, create and restore a verified backup, and receive an accurate readiness
 report. The same release must upgrade the preceding supported version without
 losing congregation data, custom layouts, custom templates, audit history, or
 saved weekly service snapshots.
+
+### Beta test tools and startup diagnostics
+
+Set up the beta profile with the default fictional congregation, Reformation
+Lutheran Church, before running the optional fictional dataset. The dataset
+loads membership before fixtures that depend on it. Its guarded reset stages
+discover the MariaDB backup utility on PATH or alongside the executable of a
+registered Windows MariaDB service, including on a drive other than C:. A
+missing backup utility stops the reset; it does not imply the server is absent.
+
+When a beta launch encounters a database startup error, its Windows profile
+receives `Diagnostics/Beta-Startup.json` beneath the ChurchManager application
+data folder. This file contains exception types, numeric driver codes, SQLSTATE
+and recognized categories only, not connection settings, credentials or raw
+error messages.

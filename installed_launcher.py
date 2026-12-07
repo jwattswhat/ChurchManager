@@ -3,20 +3,62 @@
 from __future__ import annotations
 
 import argparse
+import json
+import re
 from churchmanager_mode import load_config
-from configuration_paths import ensure_configuration
+from configuration_paths import ensure_configuration, writable_directory
 from installed_package_check import package_check
 
 
-def database_startup_message(error):
-    """Explain startup failures without inferring server state from client tools."""
-
+def error_chain(error):
+    """Return each nested exception once without rendering its message."""
     chain = []
     current = error
     while current is not None and current not in chain:
         chain.append(current)
         current = current.__cause__ or current.__context__
-    details = "\n".join(str(item) for item in chain).casefold()
+    return chain
+
+
+def save_test_startup_diagnostic(error):
+    """Save only structured driver metadata, never raw exception text or secrets."""
+    failures = []
+    for item in error_chain(error):
+        row = {"type": type(item).__name__}
+        number = getattr(item, "errno", None)
+        state = getattr(item, "sqlstate", None)
+        if type(number) is int:
+            row["error_code"] = number
+        if isinstance(state, str) and re.fullmatch(r"[0-9A-Z]{5}", state):
+            row["sqlstate"] = state
+        message = str(item).casefold()
+        if any(piece in message for piece in ("certificate", "ssl", "tls")):
+            row["category"] = "tls"
+        trace = item.__traceback__
+        frames = []
+        while trace is not None:
+            frame = trace.tb_frame
+            module = frame.f_globals.get("__name__", "")
+            function = frame.f_code.co_name
+            if re.fullmatch(r"[a-zA-Z0-9_.]{1,100}", module) and re.fullmatch(
+                r"[a-zA-Z0-9_<>]{1,80}", function
+            ):
+                frames.append([module, function, trace.tb_lineno])
+            trace = trace.tb_next
+        if frames:
+            row["frames"] = frames[-8:]
+        failures.append(row)
+    try:
+        path = writable_directory("Diagnostics") / "Beta-Startup.json"
+        path.write_text(json.dumps({"exceptions": failures}, indent=2) + "\n", encoding="utf-8")
+    except OSError:
+        return None
+    return path
+
+
+def database_startup_message(error):
+    """Explain startup failures without inferring server state from client tools."""
+    details = "\n".join(str(item) for item in error_chain(error)).casefold()
     if (
         "test mode is not configured with a test database host" in details
         or "test mode is not configured with a test database" in details
@@ -38,13 +80,12 @@ def database_startup_message(error):
         return None
     if "auth_gssapi_client" in details or "access denied for user" in details:
         return (
-            "ChurchManager could not sign in to MariaDB. Check the configured "
-            "database account, saved password, and authentication settings."
+            "ChurchManager could not sign in to MariaDB. The saved database "
+            "account or password does not match this MariaDB installation.\n\n"
+            "Run ChurchManager Installation again to configure the local database."
         )
     if any(marker in details for marker in (
-        "can't connect to mysql server",
-        "connection refused",
-        "winerror 10061",
+        "can't connect to mysql server", "connection refused", "winerror 10061",
     )):
         return (
             "ChurchManager could not reach MariaDB. Check that the server "
@@ -114,6 +155,8 @@ def main(argv=None):
         message = database_startup_message(error)
         if message is None:
             raise
+        if test_mode:
+            save_test_startup_diagnostic(error)
         show_database_startup_message(message)
         return 1
 

@@ -19,6 +19,7 @@ import mariadb
 
 from accounting.attachment_service import AttachmentStore, load_attachment_policy
 from backup_service import BackupService
+from installation_readiness import require_mariadb_dump_directory
 from credential_store import read_credential
 
 
@@ -61,7 +62,7 @@ def create_backup(testing, username, password):
     resolved = {"server": testing["host"], "database": testing["database"],
                 "user": username, "password": password}
     result = BackupService(runner=non_ssl_dump).create(
-        resolved, Path(r"C:\Program Files\MariaDB 12.1\bin"),
+        resolved, require_mariadb_dump_directory(),
         ROOT / "BackupDB" / "ChurchDBTest.pre-giving-reset",
     )
     size = result.path.stat().st_size

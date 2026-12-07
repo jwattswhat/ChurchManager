@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import JSForm
@@ -41,7 +42,7 @@ def sha256(path: Path) -> str:
 
 def main() -> int:
     """Create the shared bundle, prove both entry points, and build the MSI."""
-    python = ROOT / ".runtime-venv" / "Scripts" / "python.exe"
+    python = Path(sys.executable)
     wix = ROOT / ".tools" / "wix" / "wix.exe"
     dotnet = ROOT / ".tools" / "dotnet"
     for required in (python, wix, dotnet):
@@ -83,6 +84,7 @@ def main() -> int:
     files = [path for path in bundle.rglob("*") if path.is_file()]
     summary = {
         "release": __version__,
+        "python_version": sys.version.split()[0],
         "bundled_jsform_version": JSForm.__version__,
         "msi_version": msi_version(__version__),
         "bundle_files": len(files),

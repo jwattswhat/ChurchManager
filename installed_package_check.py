@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import importlib.util
+import ssl
 import sys
 from pathlib import Path
 
@@ -39,11 +40,20 @@ def package_check(output_path, *, module_file=__file__):
         name for name in checked_modules if importlib.util.find_spec(name) is None
     ]
     missing.extend(f"component:{name}" for name in missing_components)
+    # Importing ssl is insufficient: a frozen build can import it yet omit
+    # resources that the runtime requires when constructing a TLS context.
+    tls_error = None
+    try:
+        ssl.create_default_context()
+    except (OSError, RuntimeError) as error:
+        tls_error = type(error).__name__
+        missing.append("tls:default-context")
     evidence = {
         "release": __version__,
         "passed": not missing,
         "missing": missing,
         "missing_components": missing_components,
+        "tls_default_context": {"passed": tls_error is None, "error": tls_error},
         "forms": len(list((root / "JSForm" / "Forms").glob("*.json"))),
         "migrations": len(list((root / "migrations").glob("[0-9][0-9][0-9]_*.sql"))),
         "catalog_packages": len(list((root / "packages").glob("*/*.json"))),

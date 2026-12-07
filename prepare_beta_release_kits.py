@@ -66,6 +66,7 @@ def prepare(root=ROOT):
         "ChurchManager beta test installation\n\n"
         "1. Run the MSI. Do not use the ordinary ChurchManager shortcut.\n"
         "2. Run Set Up ChurchManager Beta Test.cmd and complete the ChurchDBTest setup.\n"
+        "   For the fictional fixture kit, keep Reformation Lutheran Church as the congregation name.\n"
         "3. Run Install Fictional Beta Data.cmd once.\n"
         "4. Use Start ChurchManager Beta Test.cmd for beta testing.\n"
         "Never use this dataset with a real congregation database.\n",

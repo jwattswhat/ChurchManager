@@ -10,6 +10,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import re
 import shutil
 import sys
 from dataclasses import dataclass
@@ -93,11 +94,43 @@ def blocking_message(report):
     return "\n\n".join(paragraphs) or "ChurchManager installation requirements are not satisfied."
 
 
+def service_tool_directories():
+    """Yield executable folders for Windows MariaDB and MySQL services."""
+    if sys.platform != "win32":
+        return
+    import winreg
+
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Services") as services:
+            for index in range(winreg.QueryInfoKey(services)[0]):
+                try:
+                    name = winreg.EnumKey(services, index)
+                    with winreg.OpenKey(services, name) as service:
+                        command, _ = winreg.QueryValueEx(service, "ImagePath")
+                except OSError:
+                    continue
+                if not isinstance(command, str):
+                    continue
+                expanded = winreg.ExpandEnvironmentStrings(command).strip()
+                match = re.match(r'^"([^"]+)"|^(.+?\.exe)(?=\s|$)', expanded, re.IGNORECASE)
+                if not match:
+                    continue
+                server = Path(match.group(1) or match.group(2))
+                if server.is_absolute() and server.name.casefold() in {"mariadbd.exe", "mysqld.exe"}:
+                    yield server.parent
+    except OSError:
+        return
+
+
 def find_mariadb_tool(executable):
     """Locate a MariaDB command without launching it."""
     located = shutil.which(executable)
     if located:
         return Path(located)
+    for directory in service_tool_directories():
+        candidate = directory / executable
+        if candidate.is_file():
+            return candidate
     roots = {
         Path(value) for key in ("ProgramFiles", "ProgramW6432")
         if (value := os.environ.get(key))
@@ -107,6 +140,18 @@ def find_mariadb_tool(executable):
         if matches:
             return matches[0]
     return None
+
+
+def require_mariadb_dump_directory():
+    """Return the installed backup-tool directory or stop before any reset."""
+    for executable in ("mariadb-dump.exe", "mysqldump.exe", "mariadb-dump", "mysqldump"):
+        tool = find_mariadb_tool(executable)
+        if tool is not None:
+            return tool.parent
+    raise FileNotFoundError(
+        "MariaDB backup tool not found. Install mariadb-dump or add its bin folder "
+        "to PATH for this test session, then retry."
+    )
 
 
 def system_checks(root=ROOT):

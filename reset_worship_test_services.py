@@ -17,6 +17,7 @@ from pathlib import Path
 import mariadb
 
 from backup_service import BackupService
+from installation_readiness import require_mariadb_dump_directory
 from churchmanager_mode import resolve_database
 
 
@@ -94,20 +95,65 @@ def one(cursor, sql, values=()):
     return cursor.fetchone()
 
 
+def ensure_fictional_worship_catalog(cursor, church_id):
+    """Fill gaps on a fresh beta database using its seeded fictional people."""
+    cursor.execute(
+        "SELECT ID,FirstName,LastName FROM tblPerson WHERE ChurchID=? "
+        "AND Note='CMTEST: beta membership 1.1.0' ORDER BY ID LIMIT 3", (church_id,),
+    )
+    people = cursor.fetchall()
+    if len(people) < 3:
+        raise RuntimeError("Install the fictional beta membership before creating worship fixtures.")
+
+    if not one(cursor, "SELECT ID FROM tblBulletinOrderTemplate WHERE Active=1 "
+               "AND (ChurchID IS NULL OR ChurchID=?) LIMIT 1", (church_id,)):
+        cursor.execute(
+            "INSERT INTO tblBulletinOrderTemplate (TemplateKey,ChurchID,Name,Description,Active) "
+            "VALUES ('local-cmtest-fictional-order',?,'TEST - Fictional Order of Service','ChurchManager beta dataset',1)", (church_id,),
+        )
+        template_id = cursor.lastrowid
+        cursor.executemany(
+            "INSERT INTO tblBulletinOrderLine (TemplateID,LineKey,Sequence,LineType,Label) VALUES (?,?,?,?,?)",
+            [(template_id, "opening-hymn", 1, "HYMN", "Opening hymn"), (template_id, "reading", 2, "READING", "Reading")],
+        )
+
+    if one(cursor, "SELECT COUNT(*) FROM tblWorshipRole WHERE Active=1")[0] < 2:
+        for name, order in (("TEST - Lector", 901), ("TEST - Organist", 902)):
+            role = one(cursor, "SELECT ID,Active FROM tblWorshipRole WHERE Name=?", (name,))
+            if not role:
+                cursor.execute("INSERT INTO tblWorshipRole (Name,DisplayOrder,Active) VALUES (?,?,1)", (name, order))
+            elif not role[1]:
+                cursor.execute("UPDATE tblWorshipRole SET Active=1 WHERE ID=?", (role[0],))
+
+    for person_id, first, last in people:
+        if not one(cursor, "SELECT ID FROM tblParticipant WHERE PersonID=? AND Active=1", (person_id,)):
+            name = f"{first} {last}"
+            cursor.execute(
+                "INSERT INTO tblParticipant (PersonID,Name,DisplayName,Active,ExternalParticipant,Note) "
+                "VALUES (?,?,?,1,0,'TEST - Fictional beta worship participant')", (person_id, name, name),
+            )
+
+
 def required_fixture_rows(cursor):
     """Resolve reusable catalog rows without assuming database IDs."""
     church = one(
         cursor,
         "SELECT ID FROM tblChurch WHERE Church='Reformation Lutheran Church' "
         "ORDER BY ID LIMIT 1",
-    ) or one(cursor, "SELECT ID FROM tblChurch ORDER BY ID LIMIT 1")
+    )
+    if not church:
+        raise RuntimeError("Worship fixtures require the fictional Reformation Lutheran Church.")
+    church_id = church[0]
+    ensure_fictional_worship_catalog(cursor, church_id)
     template = one(
         cursor,
         "SELECT ID,Name FROM tblBulletinOrderTemplate WHERE Active=1 "
-        "ORDER BY IsStarter DESC,ID LIMIT 1",
+        "AND (ChurchID IS NULL OR ChurchID=?) ORDER BY IsStarter DESC,ID LIMIT 1", (church_id,),
     )
     cursor.execute(
-        "SELECT ID FROM tblParticipant WHERE Active=1 ORDER BY ID LIMIT 4"
+        "SELECT p.ID FROM tblParticipant p JOIN tblPerson person ON p.PersonID=person.ID "
+        "WHERE p.Active=1 AND person.ChurchID=? AND person.Note='CMTEST: beta membership 1.1.0' "
+        "ORDER BY p.ID LIMIT 4", (church_id,),
     )
     participants = [row[0] for row in cursor.fetchall()]
     cursor.execute(
@@ -281,7 +327,7 @@ def main():
 
         backup = BackupService(runner=non_ssl_dump).create(
             resolved,
-            Path(r"C:\Program Files\MariaDB 12.1\bin"),
+            require_mariadb_dump_directory(),
             ROOT / "BackupDB" / "ChurchDBTest.pre-worship-reset",
         )
         size = backup.path.stat().st_size

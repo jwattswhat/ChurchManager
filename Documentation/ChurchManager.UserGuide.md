@@ -9,7 +9,8 @@ reports, communications, and fund accounting into one congregation-owned
 application. This guide explains the ordinary tasks a user performs. Technical
 installation and development procedures are maintained separately. Testers using
 the fictional beta-data package must run **Set Up ChurchManager Beta Test**
-after the MSI and before installing the fictional dataset. They must then use
+after the MSI and keep the default fictional congregation name, Reformation
+Lutheran Church, before installing the fictional dataset. They must then use
 **Start ChurchManager Beta Test**. This creates an isolated `ChurchDBTest`
 connection; it does not configure or replace an ordinary congregation database.
 

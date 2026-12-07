@@ -167,6 +167,23 @@ class InstalledLauncherTests(unittest.TestCase):
             self.assertIn("jsform_icon", evidence["missing"])
             self.assertEqual(evidence["missing_components"], [])
 
+    def test_package_check_catches_tls_initialization_without_exposing_paths(self):
+        with tempfile.TemporaryDirectory() as temporary, patch(
+            "installed_package_check.ssl.create_default_context",
+            side_effect=FileNotFoundError(2, "internal runtime location", "private.pem"),
+        ):
+            output = Path(temporary) / "package-check.json"
+            self.assertEqual(installed_package_check.package_check(
+                output, module_file=Path(temporary) / "app.py"
+            ), 2)
+            report = output.read_text(encoding="utf-8")
+            evidence = json.loads(report)
+            self.assertIn("tls:default-context", evidence["missing"])
+            self.assertEqual(evidence["tls_default_context"], {
+                "passed": False, "error": "FileNotFoundError",
+            })
+            self.assertNotIn("private.pem", report)
+
     def test_setup_package_check_uses_the_same_noninteractive_proof(self):
         with patch("installed_setup.package_check", return_value=0) as check:
             result = installed_setup.main(["--package-check", "proof.json"])

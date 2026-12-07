@@ -225,7 +225,9 @@ class ChurchManagerSetupWizard(wx.adv.Wizard):
             self, "Congregation Setup",
             "Enter the congregation name. Address, logo, hymnal, and lectionary details can also be maintained after installation.",
         )
-        self.church_name = wx.TextCtrl(self.congregation)
+        self.church_name = wx.TextCtrl(
+            self.congregation, value="Reformation Lutheran Church" if self.test_mode else "",
+        )
         self.congregation.row("Congregation name", self.church_name)
 
         self.master = SetupPage(
@@ -265,7 +267,7 @@ class ChurchManagerSetupWizard(wx.adv.Wizard):
 
         self.catalog = SetupPage(
             self, "Catalog Selection",
-            "Choose only the metadata catalogs this congregation uses. No selection is required.",
+            "Select a hymnal, lectionary, and order of service. Then set the primary hymnal and default lectionary.",
         )
         self.catalog_lists = {}
         for family, title in (
@@ -378,8 +380,34 @@ class ChurchManagerSetupWizard(wx.adv.Wizard):
             master_phone=self.master_phone.GetValue(),
         )
 
+    def _validate_catalog_choices(self, request):
+        missing = []
+        for family, selected, label in (
+            ("hymnal", request.hymnal_packages, "a hymnal"),
+            ("lectionary", request.lectionary_packages, "a lectionary"),
+            ("order_of_service", request.order_of_service_packages, "an order of service"),
+        ):
+            if not selected:
+                available = any(item.family == family and item.valid and item.installable
+                                for item in self.readiness.packages)
+                if available:
+                    missing.append(f"Select {label}.")
+                else:
+                    missing.append(f"No usable package is available for {label}. Check System Check or repair the installation.")
+        if not request.primary_hymnal:
+            missing.append("Set the Primary hymnal.")
+        if not request.default_lectionary:
+            missing.append("Set the Default lectionary.")
+        if missing:
+            raise InstallationPlanError(
+                "Complete these catalog choices before continuing:\n\n"
+                + "\n".join(f"- {item}" for item in missing)
+            )
+
     def _build_plan(self):
-        self.plan = build_installation_plan(self._request(), self.readiness)
+        request = self._request()
+        self._validate_catalog_choices(request)
+        self.plan = build_installation_plan(request, self.readiness)
         if self.test_mode:
             try:
                 require_beta_database(self.plan.database_name)

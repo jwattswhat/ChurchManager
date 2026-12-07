@@ -4,6 +4,7 @@ import argparse, hashlib, json, subprocess
 from pathlib import Path
 import mariadb
 from backup_service import BackupService
+from installation_readiness import require_mariadb_dump_directory
 from churchmanager_mode import resolve_database
 
 ROOT=Path(__file__).resolve().parent
@@ -28,7 +29,7 @@ def main():
         if not args.apply: print("No changes made. Re-run with --apply."); return 2
         def non_ssl_dump(command, **kwargs):
             return subprocess.run(command[:2]+["--skip-ssl"]+command[2:], **kwargs)
-        dump=BackupService(runner=non_ssl_dump).create(resolved,Path(r"C:\Program Files\MariaDB 12.1\bin"),ROOT/"BackupDB"/"ChurchDBTest.pre-accounting-reset")
+        dump=BackupService(runner=non_ssl_dump).create(resolved,require_mariadb_dump_directory(),ROOT/"BackupDB"/"ChurchDBTest.pre-accounting-reset")
         size=dump.path.stat().st_size; digest=hashlib.sha256(dump.path.read_bytes()).hexdigest()
         if size<1024: raise RuntimeError("Backup verification failed: output is unexpectedly small.")
         print("backup",dump.path); print("backup_bytes",size); print("backup_sha256",digest)
