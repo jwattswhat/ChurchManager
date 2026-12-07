@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="ChurchManager is local-first, open-source church administration software for Windows.">
-  <title>ChurchManager - Local-first church administration for Windows</title>
+  <meta name="description" content="ChurchManager is open-source church administration software for Windows, currently available for beta testing only.">
+  <title>ChurchManager - Windows Beta Testing</title>
   <link rel="icon" href="favicon.ico" sizes="any">
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -21,14 +21,14 @@
       <a href="#screens">Screens</a>
       <a href="#help">Help</a>
       <a href="#support">Support</a>
-      <a href="#beta">Beta</a>
+      <a href="#beta">Beta testing</a>
     </nav>
   </header>
 
   <main id="main">
     <section class="hero" id="top">
       <div class="hero-copy">
-        <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> Public beta - Version 0.3.0-beta.5</p>
+        <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> Beta testing only &middot; Beta 5 Setup Test 2</p>
         <h1>Church administration built for small congregations.</h1>
         <p class="lead">Local-first church administration for Windows. ChurchManager brings people records, worship planning, attendance, reporting, and fund accounting together in one congregation-controlled application.</p>
         <div class="requirement-callout" aria-label="Required MariaDB software">
@@ -37,10 +37,10 @@
           <a href="https://mariadb.org/download/">Download MariaDB Server from the MariaDB Foundation</a>
         </div>
         <div class="actions">
-          <a class="button primary" href="#availability" aria-describedby="download-note">Get ChurchManager for Windows</a>
+          <a class="button primary" href="#availability" aria-describedby="download-note">Get the Windows beta test kit</a>
           <a class="button secondary" href="#features">See what it does</a>
         </div>
-        <p class="action-note" id="download-note">One Windows beta test kit includes the installer and fictional-data tools.</p>
+        <p class="action-note" id="download-note">There is no production release. Use fictional data on a test machine, not live congregation records.</p>
       </div>
       <aside class="hero-card" aria-label="ChurchManager principles">
         <p class="card-kicker">Made with small churches in mind</p>
@@ -124,23 +124,23 @@
 
     <section class="section two-column" id="beta">
       <div>
-        <p class="eyebrow">Public beta</p>
-        <h2>Ready for careful, real-world testing</h2>
-        <p>ChurchManager is in beta. It should be tested with backups and fictional or safely isolated data before a congregation depends on it for daily work.</p>
+        <p class="eyebrow">Beta testing only</p>
+        <h2>Test ChurchManager with fictional data</h2>
+        <p>All ChurchManager builds, including earlier downloads, are beta builds. Do not install over a live ChurchManager installation or use real congregation data.</p>
         <div id="availability" class="download-grid single-download" aria-label="ChurchManager beta download">
           <article class="download-card recommended">
             <p class="download-label">Windows beta</p>
-            <h3>ChurchManager for Windows</h3>
+            <h3>Windows beta test kit</h3>
             <p>One ZIP includes the MSI, setup wizard launcher, fictional-data scripts, and instructions. Use a dedicated Windows test machine with fictional data, not a live congregation database.</p>
             <a class="button primary" href="https://github.com/jwattswhat/ChurchManager/releases/download/v0.3.0-beta.5-setup-test.2/ChurchManager-Windows-Beta.zip">Download ChurchManager for Windows (Beta Test Kit)</a>
             <p class="download-meta">ZIP &middot; SHA-256<br><code>0d2aa39d02a2c222aa9af85ca66979e3447448fa9b1724e6ca0b26b20d65dcdb</code></p>
           </article>
         </div>
-        <p><a href="https://github.com/jwattswhat/ChurchManager/releases">Older releases</a></p>
+        <p><a href="https://github.com/jwattswhat/ChurchManager/releases">Earlier beta releases</a></p>
         <p class="notice"><strong>Required first:</strong> install MariaDB Server for Windows with its command-line client and backup tools before installing or running ChurchManager. <a href="https://mariadb.org/download/">Download MariaDB Server from the MariaDB Foundation.</a></p>
         <p class="notice"><strong>Setup update:</strong> the wizard stays on the catalog screen and lists any missing hymnal, lectionary, order-of-service, or default selections before installation can proceed.</p>
         <p class="notice"><strong>Beta 5 update:</strong> improves reliable restart after closing ChurchManager, repairs linked People and Family screens, improves record selection and navigation, and adds configurable password-length and temporary-password tools.</p>
-        <p class="notice"><strong>Beta notice:</strong> keep verified backups and use fictional or safely isolated data while evaluating this release. The installer bundles JSForm 0.1.0-beta.6.</p>
+        <p class="notice"><strong>For testers:</strong> extract the whole ZIP and run the MSI. Then follow the included README and use the beta setup and launch scripts, not the regular shortcuts. The beta scripts use the separate <code>ChurchDBTest</code> database.</p>
       </div>
       <div class="link-panel" id="help">
         <h3>Documentation and help</h3>
@@ -184,7 +184,7 @@
       <a href="#support">Donate</a>
       <a href="#privacy">Privacy</a>
     </div>
-    <p>Version 0.3.0-beta.5 - GPL-3.0-or-later - Copyright &copy; 2026 Rev. Jonathan C. Watt</p>
+    <p>Beta testing only &middot; GPL-3.0-or-later - Copyright &copy; 2026 Rev. Jonathan C. Watt</p>
   </footer>
 </body>
 </html>

@@ -13,8 +13,7 @@ separately licensed JSForm framework for JSON-defined screens and reports.
 
 The authoritative development version is in
 [`churchmanager_version.py`](churchmanager_version.py). ChurchManager is under
-active pre-release development. Development and testing use `ChurchDBTest`;
-production data must never be used as a development target.
+active beta testing. There is no production release. The [Windows beta test kit](https://jwattswhat.github.io/ChurchManager/#availability) is for a dedicated test machine using fictional data only. Follow the included README and use the beta setup and launch scripts, which target the separate `ChurchDBTest` database. Do not use live congregation data or install over a live ChurchManager installation.
 
 This repository is a self-contained ChurchManager application. Runtime files,
 configuration, database structures, tests, and launchers must remain within its
